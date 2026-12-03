@@ -1433,7 +1433,9 @@ if(NAT){
 }
 
 /* ---- GPS auto-calibration with the bike odometer at End Duty ---- */
-const ed=window.endDuty;window.endDuty=function(){try{const d=S.duty,eo=num(document.getElementById('eo')&&document.getElementById('eo').value);
+window.askEnd=function(){const d=S.duty;if(!d)return;openModal(`<h2>ड्युटी संपवा</h2><label>ओडोमीटर शेवटचे (km)</label><input id="eo" type="number" inputmode="decimal" placeholder="उदा. ${Math.round(d.odo+80)}"><label>आजची एकूण कमाई ₹ <small>(Shadowfax / Swiggy चं Daily Earnings)</small></label><input id="ee" type="number" inputmode="decimal" placeholder="उदा. 1240"><label>किती ऑर्डर्स झाल्या</label><input id="en" type="number" inputmode="numeric" placeholder="उदा. 12"><p class="mut">KM ओडोमीटरवरून मोजले जातील. आधी "एका-टॅप" ने ऑर्डर्स नोंदवल्या असतील तर कमाई आणि ऑर्डर्स रिकाम्या सोडा.</p><button class="btn red big" onclick="endDuty()">■ End Duty</button><button class="btn ghost" onclick="closeModal()">रद्द</button>`)};
+const ed=window.endDuty;window.endDuty=function(){try{const d=S.duty,eo=num(document.getElementById('eo')&&document.getElementById('eo').value),ee=num(document.getElementById('ee')&&document.getElementById('ee').value),en=Math.max(1,Math.round(num(document.getElementById('en')&&document.getElementById('en').value))||1);
+  if(d&&ee>0&&eo>=d.odo){const now=Date.now(),km=R2(Math.max(0,eo-d.odo)/en),per=R2(ee/en);for(let i=0;i<en;i++)S.orders.push({id:now+i,ts:Math.round(d.t+((now-d.t)*(i+1))/(en+1)),rest:'दिवसाची कमाई',pl:'Shadowfax',via:'',area:'',earn:i===en-1?R2(ee-per*(en-1)):per,km,cod:0,tip:0,sum:1});save()}
   if(d&&eo>0&&d.odo>0&&eo>d.odo&&(d.graw||0)>=8){const r=(eo-d.odo)/d.graw;if(r>=0.8&&r<=1.5){S.set.gk=R2(0.6*(S.set.gk||1)+0.4*r);save()}}}catch(e){}
  return ed.apply(this,arguments)};
 
@@ -1477,45 +1479,57 @@ window.v4Ok=()=>{const dd=S.duty;DR.forEach(d=>{const earn=d.earn!=null?d.earn:M
 window.v4Auto=async(after)=>{if(!S.duty){toast('आधी ड्युटी सुरू करा');return}DR=draftsOf(S.duty,Date.now());AFTER=after||null;
  if(!DR.length){if(after){const f=after;AFTER=null;f();return}toast('अजून ऑर्डर ओळखली गेली नाही');return}
  CO.via=S.set.viaSf!==false;drView();for(let i=0;i<DR.length;i++){const d=DR[i];await osm(d);const el=document.getElementById('v4n'+i);if(el&&d.name&&!el.value)el.value=d.name}};
-const ask=window.askEnd;window.askEnd=function(){const a=arguments,self=this;if(!S.duty)return ask.apply(self,a);DR=draftsOf(S.duty,Date.now());if(!DR.length)return ask.apply(self,a);window.v4Auto(()=>ask.apply(self,a))};
 
 /* ---- Shadowfax Details import ---- */
 const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 function parseSF(t){t=String(t||'').replace(/\r/g,'');const parts=t.split(/Order\s*[I1l][dD]\s*[:：]?/),head=parts[0],blocks=parts.slice(1);
- const all=[...t.matchAll(/(?<![\d.])(\d{1,5}\.\d{1,2})(?!\d)(?!\s*k)/gi)].map(m=>parseFloat(m[1])),total=all[0],amts=all.slice(1);
+ const raw=[...t.matchAll(/(?<![\d.])(\d{1,5}\.\d{1,2})(?!\d)(?!\s*k)/gi)].map(m=>m[1]);let all=raw.map(parseFloat),total=all[0],amts=all.slice(1);
  const comp=/\bFM\b[\s\S]{0,12}Distance/i.test(head)?'fm':/\bLMs?\b[\s\S]{0,12}Distance/i.test(head)?'lm':/Order\s*Pay/i.test(head)?'base':'other';
  const dm=head.match(/([A-Za-z]{3})[a-z]*\s+(\d{1,2}),?\s*(\d{4})/),date=dm&&MON[dm[1].toLowerCase()]?[dm[3],String(MON[dm[1].toLowerCase()]).padStart(2,'0'),dm[2].padStart(2,'0')].join('-'):null;
  const orders=blocks.map((b,i)=>{const id=(b.match(/^\s*(\d{6,})/)||[])[1];if(!id)return null;const tm=b.match(/(\d{1,2}):(\d{2})\s*([AaPp])\.?[Mm]/),ch=(b.match(/Chain\s*[:：]?\s*([A-Za-z]+)/)||[])[1]||'',fm=b.match(/First\s*mile[^\d]{0,20}([\d.]+)\s*km/i),lm=b.match(/Last\s*mile[^\d]{0,20}([\d.]+)\s*km/i);
   return{id,chain:ch.toLowerCase(),hr:tm?+tm[1]%12+(/p/i.test(tm[3])?12:0):null,mi:tm?+tm[2]:0,fm:fm?parseFloat(fm[1]):null,lm:lm?parseFloat(lm[1]):null,amt:amts[i]}}).filter(Boolean);
  if(orders.length===1&&!orders[0].amt&&total>0)orders[0].amt=total;const sum=orders.reduce((a,o)=>a+(o.amt||0),0);
- return{comp,date,total,orders,ok:total!=null&&orders.length>0&&orders.length<=amts.length&&Math.abs(sum-total)<0.06}}
+ let ok=total!=null&&orders.length>0&&orders.length<=amts.length&&Math.abs(sum-total)<0.06;
+ if(!ok&&orders.length>1&&raw.length>orders.length){const al=raw.map(s=>parseFloat(s.replace(/^2(?=\d)/,''))),tt=al[0],aa=al.slice(1),ss=orders.reduce((a,o,i)=>a+(aa[i]||0),0);if(aa.length>=orders.length&&Math.abs(ss-tt)<0.06){orders.forEach((o,i)=>{o.amt=aa[i]});total=tt;ok=true}}
+ return{comp,date,total,orders,ok}}
 let IMP={},LV={};
 const impTot=x=>Object.values(x.parts).reduce((a,b)=>a+b,0);
 function impAdd(p){p.orders.forEach(o=>{const x=IMP[o.id]||(IMP[o.id]={id:o.id,date:p.date,parts:{}});x.date=x.date||p.date;if(o.chain)x.chain=o.chain;if(o.hr!=null){x.hr=o.hr;x.mi=o.mi}if(o.fm!=null)x.fm=o.fm;if(o.lm!=null)x.lm=o.lm;x.parts[p.comp]=o.amt||0})}
-function parseLive(t){const c=String(t||'').replace(/\r/g,'').replace(/\s+/g,' ').trim(),re=/SF\s*Order\s*ID\s*[:：]?\s*(\d{8,})/gi,ids=[];let m;while((m=re.exec(c)))ids.push({id:m[1],i:m.index,e:re.lastIndex});
- const one=ids.length===1,out=[];
- ids.forEach((x,k)=>{const seg=one?c:c.slice(x.e,k+1<ids.length?ids[k+1].i:c.length),ea=seg.match(/Earnings\s*upto\s*[^\d]{0,6}(\d+(?:\.\d+)?)/i);if(!ea)return;
-  let s=seg.slice(ea.index+ea[0].length).replace(/^[^A-Za-z]*/,'').replace(/^(?:i\s+)?(?:Pickup|Drop)\s+/i,'');
-  const nm=s.match(/^(.{3,70}?)\s*\(([A-Za-z ]{3,14})\)/),pd=seg.match(/Pickup\s*Distance\s*([\d.]+)\s*k/i),dd=seg.match(/Drop\s*Distance\s*([\d.]+)\s*k/i),
-  tm=seg.match(/Order\s*Time\s*[:：]?\s*(\d{1,2}):(\d{2})\s*([AaPp])/i)||seg.match(/(?:Prepaid|COD|Cash)\s*(\d{1,2}):(\d{2})\s*([AaPp])/i);
-  out.push({id:x.id,earn:parseFloat(ea[1]),name:nm?nm[1].trim():'',chain:nm?cap(nm[2]):'',fm:pd?parseFloat(pd[1]):null,lm:dd?parseFloat(dd[1]):null,hr:tm?+tm[1]%12+(/p/i.test(tm[3])?12:0):null,mi:tm?+tm[2]:0})});
+function fixEarn(s,est){const c=[parseFloat(s)];if(/^\d{3,}/.test(String(s).replace(/\.\d+$/,'')))c.push(parseFloat(String(s).slice(1)));const ok=c.filter(Number.isFinite);if(!ok.length)return NaN;if(est)return ok.reduce((a,b)=>Math.abs(b-est)<Math.abs(a-est)?b:a);return ok.length>1&&ok[0]>150?ok[1]:ok[0]}
+function parseLive(t){const c=String(t||'').replace(/\r/g,'').replace(/\s+/g,' ').replace(/[|]/g,'I').trim(),re=/S\s*F\s*Order\s*I[Dd1l]\s*[:：;.]?\s*(\d[\d ]{7,13}\d)/gi,ids=[];let m;while((m=re.exec(c)))ids.push({id:m[1].replace(/\s/g,''),i:m.index,e:re.lastIndex});
+ const one=ids.length===1,out=[],dn=v=>v==null?null:parseFloat(String(v).replace(',','.'));
+ ids.forEach((x,k)=>{const seg=one?c:c.slice(x.e,k+1<ids.length?ids[k+1].i:c.length),ea=seg.match(/E[a-z]{2,8}\s*up\s*to\s*[^\d]{0,6}(\d+(?:[.,]\d+)?)/i);if(!ea)return;
+  let s=seg.slice(ea.index+ea[0].length).replace(/^[^A-Za-z]*/,'').replace(/^(?:i\s+)?(?:Pick\s*up|Drop)\s+/i,'');
+  const nm=s.match(/^(.{3,70}?)\s*\(([A-Za-z ]{3,14})\)/),pd=seg.match(/Pick\s*up\s*Dist\w*\s*[^\d]{0,3}(\d+(?:[.,]\d+)?)\s*k/i),dd=seg.match(/Drop\s*Dist\w*\s*[^\d]{0,3}(\d+(?:[.,]\d+)?)\s*k/i),
+  tm=seg.match(/Order\s*Time\s*[:：]?\s*(\d{1,2})[:.](\d{2})\s*([AaPp])/i)||seg.match(/(?:Prepaid|COD|Cash)\s*(\d{1,2})[:.](\d{2})\s*([AaPp])/i),
+  fm=pd?dn(pd[1]):null,lm=dd?dn(dd[1]):null,hr=tm?+tm[1]%12+(/p/i.test(tm[3])?12:0):null,chain=nm?cap(nm[2]):'',
+  est=(fm!=null&&lm!=null)?sfEst(chain||'Other',hr!=null?hr:12,fm,lm):0,earn=fixEarn(ea[1].replace(',','.'),est);
+  if(!Number.isFinite(earn))return;
+  out.push({id:x.id,earn,name:nm?nm[1].trim():'',chain,fm,lm,hr,mi:tm?+tm[2]:0,chk:!!(est&&Math.abs(earn-est)>Math.max(5,0.3*est))})});
  return{orders:out}}
-function lvAdd(p){p.orders.forEach(o=>{const x=LV[o.id]||(LV[o.id]={id:o.id});['earn','name','chain','fm','lm','hr'].forEach(k=>{if(o[k]!=null&&o[k]!=='')x[k]=o[k]});if(o.hr!=null)x.mi=o.mi})}
+function lvAdd(p){p.orders.forEach(o=>{const x=LV[o.id]||(LV[o.id]={id:o.id});['earn','name','chain','fm','lm','hr','chk'].forEach(k=>{if(o[k]!=null&&o[k]!=='')x[k]=o[k]});if(o.hr!=null)x.mi=o.mi})}
 function take(text){if(/Earnings\s*upto/i.test(text)){const p=parseLive(text);if(p.orders.length){lvAdd(p);return{n:p.orders.length,ok:true,kind:'लाईव्ह'}}return{n:0,ok:true}}const p=parseSF(text);if(p.orders.length){impAdd(p);return{n:p.orders.length,ok:p.ok,kind:{base:'बेस पे',fm:'FM पे',lm:'LM पे',other:'इतर'}[p.comp]}}return{n:0,ok:true}}
 const todayD=()=>lIso(Date.now()).slice(0,10);
-function impView(msg){const ids=Object.keys(IMP),lids=Object.keys(LV);
+function impView(msg,raw){const ids=Object.keys(IMP),lids=Object.keys(LV);
  const rows=ids.map(id=>{const x=IMP[id],miss=[];if(x.parts.edit==null){if(x.parts.base==null)miss.push('बेस');if((x.fm||0)>3&&x.parts.fm==null)miss.push('FM');if((x.lm||0)>1&&x.parts.lm==null)miss.push('LM')}
   return `<div class="item" onclick="v4ImpEdit('${id}')"><div class="m"><div class="t">${E(x.chain||'?')} • …${id.slice(-4)} (खरी रक्कम)</div><div class="s">${x.date||'?'} • ${R2((x.fm||0)+(x.lm||0))} km${miss.length?' • ⚠ बाकी: '+miss.join(', '):''}</div></div><b>₹${impTot(x).toFixed(2)}</b></div>`}).join('')
- +lids.map(id=>{const x=LV[id];return `<div class="item" onclick="v4LvEdit('${id}')"><div class="m"><div class="t">${E(x.name||'?')}${x.chain?' ('+E(x.chain)+')':''}</div><div class="s">…${id.slice(-4)} • ${R2((x.fm||0)+(x.lm||0))} km • अंदाजे (Earnings upto)</div></div><b>₹${x.earn}</b></div>`}).join('');
- openModal(`<h2>📷 Shadowfax कमाई जोडा</h2><p class="mut">दोन प्रकारचे स्क्रीनशॉट चालतात: (१) ऑर्डरच्या वेळचे HL Orders / Pickup / Drop स्क्रीन ("Earnings upto"), (२) नंतरचे Details स्क्रीन (खरी रक्कम). रकमेवर टॅप करून बदला.</p><input type="file" id="v4f" accept="image/*" multiple style="display:none" onchange="v4Pick(this)"><button class="btn big" onclick="document.getElementById('v4f').click()">📷 स्क्रीनशॉट निवडा</button><p class="mut">किंवा वाचलेला टेक्स्ट paste करा:</p><textarea id="v4t" rows="4" style="width:100%"></textarea><button class="btn" onclick="v4Parse()">वाचा</button><p class="mut">लाईव्ह स्क्रीन्सची तारीख: <input type="date" id="v4dt" value="${window._v4dt||todayD()}" onchange="window._v4dt=this.value"></p>${msg?`<p class="mut">${msg}</p>`:''}${rows}${rows?`<label class="mut"><input type="checkbox" id="v4d" checked> त्या दिवसाच्या GPS ऑटो ऑर्डर्स हटवून हे वापरा</label><button class="btn big" onclick="v4ImpOk()">ऑर्डर्स जोडा ✓</button>`:''}<button class="btn ghost" onclick="closeModal()">बंद करा</button>`)}
+ +lids.map(id=>{const x=LV[id];return `<div class="item" onclick="v4LvEdit('${id}')"><div class="m"><div class="t">${E(x.name||'?')}${x.chain?' ('+E(x.chain)+')':''}</div><div class="s">…${id.slice(-4)} • ${R2((x.fm||0)+(x.lm||0))} km • अंदाजे (Earnings upto)${x.chk?' • ⚠ रक्कम तपासा':''}</div></div><b>₹${x.earn}</b></div>`}).join('');
+ openModal(`<h2>📷 Shadowfax कमाई जोडा</h2><p class="mut">दोन प्रकारचे स्क्रीनशॉट चालतात: (१) ऑर्डरच्या वेळचे HL Orders / Pickup / Drop स्क्रीन ("Earnings upto"), (२) नंतरचे Details स्क्रीन (खरी रक्कम). रकमेवर टॅप करून बदला.</p><input type="file" id="v4f" accept="image/*" multiple style="display:none" onchange="v4Pick(this)"><button class="btn big" onclick="document.getElementById('v4f').click()">📷 स्क्रीनशॉट निवडा</button><p class="mut">किंवा वाचलेला टेक्स्ट paste करा:</p><textarea id="v4t" rows="4" style="width:100%"></textarea><button class="btn" onclick="v4Parse()">वाचा</button><p class="mut">लाईव्ह स्क्रीन्सची तारीख: <input type="date" id="v4dt" value="${window._v4dt||todayD()}" onchange="window._v4dt=this.value"></p>${msg?`<p class="mut">${msg}</p>`:''}${raw?`<details><summary class="mut">वाचलेला मजकूर बघा (मला पाठवा)</summary><pre style="white-space:pre-wrap;font-size:11px">${E(raw)}</pre></details>`:''}${rows}${rows?`<label class="mut"><input type="checkbox" id="v4d" checked> त्या दिवसाच्या GPS ऑटो ऑर्डर्स हटवून हे वापरा</label><button class="btn big" onclick="v4ImpOk()">ऑर्डर्स जोडा ✓</button>`:''}<button class="btn ghost" onclick="closeModal()">बंद करा</button>`)}
 window.v4Imp=()=>impView('');
 window.v4Parse=()=>{const r=take((document.getElementById('v4t')||{}).value||'');impView(r.n?'✓ '+r.n+' ऑर्डर वाचल्या ('+r.kind+')'+(r.ok?'':' • ⚠ बेरीज जुळली नाही, रकमा तपासा'):'⚠ ऑर्डर सापडल्या नाहीत.')};
-let W=null;
-async function ocr(file){if(!W&&NAT){try{if(!window.Tesseract)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='tess/tesseract.min.js';s.onload=ok;s.onerror=()=>no(0);document.head.appendChild(s)});const u=p=>new URL(p,location.href).href.replace(/\/$/,'');W=await Tesseract.createWorker('eng',1,{workerPath:u('tess/worker.min.js'),corePath:u('tess'),langPath:u('tess')})}catch(e){W=null}}
- if(W)return (await W.recognize(file)).data.text;const url=URL.createObjectURL(file);try{return await ocrText(url)}finally{URL.revokeObjectURL(url)}}
-window.v4Pick=async inp=>{const fs=[...(inp.files||[])];if(!fs.length)return;let ok=0,msg='';
- try{for(let i=0;i<fs.length;i++){impView('वाचत आहे '+(i+1)+'/'+fs.length+'… (थोडा वेळ लागतो)');const r=take(await ocr(fs[i]));if(r.n){ok++;if(!r.ok)msg+=' ⚠ स्क्रीन '+(i+1)+' ची बेरीज जुळली नाही.'}else msg+=' ✗ स्क्रीन '+(i+1)+' मध्ये ऑर्डर सापडल्या नाहीत.'}}catch(e){msg=' ⚠ फोटो वाचता आला नाही ('+((e&&e.message)||e)+'). टेक्स्ट paste वापरा.'}
- impView((ok?'✓ '+ok+' स्क्रीन वाचले.':'')+msg)};
+let W=null,WC=null,ERR1='',ERR2='';
+const ld=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('लोड झाले नाही: '+src));document.head.appendChild(s)});
+async function ocr(file){
+ if(!W&&!ERR1){try{await ld('tess/tesseract.min.js');const u=p=>new URL(p,location.href).href.replace(/\/$/,'');W=await Tesseract.createWorker('eng',1,{workerPath:u('tess/worker.min.js'),corePath:u('tess'),langPath:u('tess')})}catch(e){ERR1=String(e&&e.message||e);W=null}}
+ if(!W&&!WC&&!ERR2){try{if(navigator.onLine===false)throw new Error('इंटरनेट नाही');await ld('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');WC=await Tesseract.createWorker('eng')}catch(e){ERR2=String(e&&e.message||e);WC=null}}
+ const w=W||WC;if(!w)throw new Error('वाचन-इंजिन सुरू झालं नाही (APK मध्ये: '+(ERR1||'?')+'; इंटरनेटवरून: '+(ERR2||'?')+')');
+ return (await w.recognize(file)).data.text}
+window.v4Pick=async inp=>{const fs=[...(inp.files||[])];if(!fs.length)return;let ok=0,msg='',raw='';
+ for(let i=0;i<fs.length;i++){impView('वाचत आहे '+(i+1)+'/'+fs.length+'… (थोडा वेळ लागतो)');
+  let tx='';try{tx=await ocr(fs[i])}catch(e){msg+=' ⚠ '+((e&&e.message)||e);break}
+  raw+='--- स्क्रीन '+(i+1)+' ---\n'+tx.slice(0,1200)+'\n';
+  const r=take(tx);if(r.n){ok++;if(!r.ok)msg+=' ⚠ स्क्रीन '+(i+1)+' ची बेरीज जुळली नाही.'}else msg+=' ✗ स्क्रीन '+(i+1)+': फोटो वाचला पण ऑर्डर सापडली नाही (खालचा मजकूर बघा).'}
+ impView((ok?'✓ '+ok+' स्क्रीन वाचले.':'')+msg,raw)};
 window.v4ImpEdit=id=>{const x=IMP[id];if(!x)return;const v=prompt('या ऑर्डरची एकूण रक्कम ₹',impTot(x).toFixed(2));if(v===null)return;const n=parseFloat(v);if(Number.isFinite(n)&&n>=0){x.parts={edit:n};impView('✓ रक्कम बदलली')}};
 window.v4LvEdit=id=>{const x=LV[id];if(!x)return;const v=prompt('या ऑर्डरची रक्कम ₹',x.earn);if(v===null)return;const n=parseFloat(v);if(Number.isFinite(n)&&n>=0){x.earn=n;impView('✓ रक्कम बदलली')}};
 window.v4ImpOk=()=>{const del=!!(document.getElementById('v4d')||{}).checked,dates={};let n=0,u=0;
@@ -1545,11 +1559,8 @@ window.v4Rs=()=>{let n=0;try{n=fromRs(JSON.parse(localStorage.getItem('rsData')|
  const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{const f=i.files&&i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const m=fromRs(JSON.parse(r.result));save();render();toast(m?m+' ऑर्डर्स आणल्या':'नवीन ऑर्डर आढळली नाही')}catch(e){toast('फाईल वाचता आली नाही')}};r.readAsText(f)};i.click()};
 
 /* ---- duty screen card ---- */
-setInterval(()=>{try{const d=S.duty;if(!d||!d.pts||!d.pts.length)return;const l=d.pts[d.pts.length-1],now=Date.now(),age=now-l[2];if(age>=25000&&age<=150000){d.pts.push([l[0],l[1],now]);if(d.pts.length>3000)d.pts.splice(1,1)}}catch(e){}},30000);
-function v4St(){const d=S.duty;if(!d)return 'ड्युटी बंद आहे. ड्युटी सुरू केल्यावर GPS ने ऑर्डर ओळखल्या जातील.';const g=window._g||{},n=draftsOf(d,Date.now()).length,st={ok:'GPS चालू ✓',weak:'GPS कमकुवत (उघड्यावर जा)',wait:'GPS शोधत आहे…',denied:'⚠ Location परवानगी नाही',err:'⚠ GPS त्रुटी'}[g.st]||'GPS अजून सुरू झालं नाही';return st+' • नोंदलेले बिंदू '+(d.pts||[]).length+' • ओळखलेल्या ऑर्डर्स '+n}
-setInterval(()=>{const e=document.getElementById('v4s');if(e)e.textContent=v4St()},15000);
 const pv=window.vDuty;window.vDuty=function(){const h=pv.apply(this,arguments);
- return h+`<div class="card"><h3>🤖 Saathi टूल्स</h3><p class="mut" id="v4s">${v4St()}</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" onclick="v4Auto()">🤖 ऑटो ऑर्डर तपासा</button><button class="btn" onclick="v4Imp()">📷 Shadowfax कमाई</button><button class="btn" onclick="v4Pay()">✅ पगार तपासणी</button><button class="btn" onclick="v4Rs()">📥 जुना Saathi डेटा</button></div></div>`};
+ return h+`<div class="card"><h3>🧰 अतिरिक्त टूल्स</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" onclick="v4Imp()">📷 Shadowfax कमाई</button><button class="btn" onclick="v4Pay()">✅ पगार तपासणी</button><button class="btn" onclick="v4Rs()">📥 जुना Saathi डेटा</button></div><p class="mut">आवृत्ती V4.4</p></div>`};
 window.v4T={parseSF,sfEst,draftsOf,stopsOf,fromRs};
 try{render()}catch(e){}
 })();
