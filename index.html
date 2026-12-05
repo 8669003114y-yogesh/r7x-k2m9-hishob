@@ -174,15 +174,13 @@ function vDuty(){
     <label>ओडोमीटर आत्ता (km)</label><input id="so" type="number" inputmode="decimal" value="${lastOdo()||''}" placeholder="उदा. 12450">
     <label>हातात कॅश (₹)</label><input id="sc" type="number" inputmode="decimal" value="${S.cash||''}" placeholder="0">
     <button class="btn big" onclick="startDuty()">▶ Start Duty</button>
-    <p class="mut">Start केल्यावर GPS चालू होईल. ट्रॅकिंगसाठी ही app उघडी ठेवा (स्क्रीन चालू).</p></div>`+bkBanner()+svcCard()+histHtml();
+    <p class="mut">Start केल्यावर GPS चालू होईल. ट्रॅकिंगसाठी ही app उघडी ठेवा (स्क्रीन चालू).</p></div>`+v4Idle()+`<details><summary>अधिक दाखवा</summary>`+bkBanner()+svcCard()+tireCard()+histHtml()+`</details>`;
   return `<div class="card hero"><div class="mut">ड्युटी चालू • सुरू ${hhmm(d.t)} • ओडो ${d.odo}</div>
     <div class="row"><div class="big" id="tm">00:00:00</div><div class="ring" id="rg"><b id="rgp">—</b></div></div>
     <div class="grid3"><div><b id="gk">0</b><span>GPS km</span></div><div><b id="oc">0</b><span>ऑर्डर</span></div><div><b id="ea">₹0</b><span>कमाई</span></div></div>
     <div class="grid3"><div><b id="ph">₹0</b><span>₹ / तास</span></div><div><b id="pk">₹0</b><span>₹ / km</span></div><div><b id="nf">₹0</b><span>निव्वळ</span></div></div></div>
     <details class="more" ${ADV()?'open':''}><summary>🗺 GPS रस्ता</summary><div class="card"><div id="map"></div></div></details>
-    ${cashCard()}
-    <div class="card"><h2>ड्युटी संपवा</h2><label>ओडोमीटर शेवटचे (km)</label><input id="eo" type="number" inputmode="decimal" placeholder="उदा. ${d.odo+80}">
-    <button class="btn red big" onclick="endDuty()">■ End Duty</button></div>`;
+    ${cashCard()}`;
 }
 function histHtml(){
   if(!S.duties.length)return '';
@@ -527,9 +525,7 @@ function vDuty(){const d=S.duty,tog=`<div class="tog ${d?'on':''}" onclick="${d?
   if(!d){const A=per(dayStart(Date.now()));return tog+`<p style="text-align:center;margin:0 0 6px"><a onclick="helpModal()" style="color:var(--pc);text-decoration:underline">❓ कसे वापरायचे (४ पायऱ्या)</a></p>`+alertsHtml()+quickCard()+`<div class="card"><h3>आजचा सारांश</h3><div class="out"><div><b>${A.os.length}</b><span>ऑर्डर</span></div><div><b>${inr(A.gross)}</b><span>कमाई (इन्सेंटिव्ह+टिप सहित)</span></div><div><b>${inr(A.fuel+A.ex)}</b><span>पेट्रोल + इतर खर्च</span></div><div><b>${inr(A.net)}</b><span>टेक-होम</span></div></div><button class="btn ghost" onclick="shareToday()">📤 आजचा हिशोब शेअर करा</button></div>`+`<details class="more" ${ADV()?'open':''}><summary>📈 अधिक माहिती (तुलना, लक्ष्य, इतिहास)</summary>${cmpCard()+goalsCard()+histHtml()}</details>`}
   return tog+`<div class="card hero"><div class="mut">ड्युटी चालू • सुरू ${hhmm(d.t)} • ओडो ${d.odo}</div><div class="row"><div class="big" id="tm">00:00:00</div><div class="ring" id="rg"><b id="rgp">—</b></div></div><div class="grid3"><div><b id="gk">0</b><span>GPS km</span></div><div><b id="oc">0</b><span>ऑर्डर</span></div><div><b id="ea">₹0</b><span>कमाई</span></div></div><div class="grid3"><div><b id="ph">₹0</b><span>₹ / तास</span></div><div><b id="pk">₹0</b><span>₹ / km</span></div><div><b id="nf">₹0</b><span>टेक-होम</span></div></div><p class="mut" id="lf" style="margin:10px 0 0"></p><div id="gpsS" style="margin-top:8px;font-size:13px"></div></div><div id="lv"></div>`+quickCard()+`<details class="more" ${ADV()?'open':''}><summary>🗺 GPS रस्ता</summary><div class="card"><div id="map"></div></div></details>`+cashCard()+(ADV()?`<button class="btn ghost" onclick="bs='c';tab='bike';render()">✅ ड्युटीपूर्व चेकलिस्ट ${S.pre[dIso(Date.now())]?'(आज पूर्ण ✔)':''}</button>`:'')}
 function askStart(){openModal(`<h2>ड्युटी सुरू करा</h2><label>ओडोमीटर आत्ता (km)</label><input id="so" type="number" inputmode="decimal" value="${lastOdo()||''}"><label>हातात कॅश (₹)</label><input id="sc" type="number" inputmode="decimal" value="${S.cash||''}"><button class="btn big" onclick="startDuty()">▶ Start Duty</button><button class="btn ghost" onclick="closeModal()">रद्द</button>`)}
-function startDuty(){const odo=num($('#so').value);if(!odo){toast('ओडोमीटर टाका');return}cashAdd('Other',num($('#sc').value)-cashTotal());S.duty={id:Date.now(),t:Date.now(),odo,gps:0,pts:[],cash0:S.cash,br:Date.now()};save();closeModal();startGPS();getWake();render();toast('ड्युटी सुरू — GPS चालू')}
-function askEnd(){const d=S.duty;openModal(`<h2>ड्युटी संपवा</h2><label>ओडोमीटर शेवटचे (km)</label><input id="eo" type="number" inputmode="decimal" placeholder="उदा. ${d.odo+80}"><button class="btn red big" onclick="endDuty()">■ End Duty</button><button class="btn ghost" onclick="closeModal()">रद्द</button>`)}
-function endDuty(){const d=S.duty,eo=num($('#eo').value);if(!eo||eo<d.odo){toast('शेवटचे ओडोमीटर चुकीचे आहे');return}
+function startDuty(){const odo=num($('#so').value);if(!odo){toast('ओडोमीटर टाका');return}cashAdd('Other',num($('#sc').value)-cashTotal());S.duty={id:Date.now(),t:Date.now(),odo,gps:0,pts:[],cash0:S.cash,br:Date.now()};save();closeModal();startGPS();getWake();render();toast('ड्युटी सुरू — GPS चालू')}function endDuty(){const d=S.duty,eo=num($('#eo').value);if(!eo||eo<d.odo){toast('शेवटचे ओडोमीटर चुकीचे आहे');return}
   const end=Date.now(),st=dutyStats(d,end),net=st.earn+st.tip+st.inc-st.fuel-st.exp,hrs=(end-d.t)/36e5;
   const rec={id:d.id,t:d.t,end,odo:d.odo,odoEnd:eo,odoKm:eo-d.odo,gps:d.gps,orders:st.orders,earn:st.earn,tip:st.tip,inc:st.inc,fuel:st.fuel,exp:st.exp,net,cash0:d.cash0,cash1:S.cash};
   S.duties.unshift(rec);S.duty=null;save();stopGPS();if(wake){try{wake.release()}catch(e){}wake=null}render();autoDl(true);
@@ -1432,13 +1428,6 @@ if(NAT){
  try{if(S.duty){setTimeout(()=>{try{tg.apply(window)}catch(e){}window.startGPS()},800)}}catch(e){}
 }
 
-/* ---- GPS auto-calibration with the bike odometer at End Duty ---- */
-window.askEnd=function(){const d=S.duty;if(!d)return;openModal(`<h2>ड्युटी संपवा</h2><label>ओडोमीटर शेवटचे (km)</label><input id="eo" type="number" inputmode="decimal" placeholder="उदा. ${Math.round(d.odo+80)}"><label>आजची एकूण कमाई ₹ <small>(Shadowfax / Swiggy चं Daily Earnings)</small></label><input id="ee" type="number" inputmode="decimal" placeholder="उदा. 1240"><label>किती ऑर्डर्स झाल्या</label><input id="en" type="number" inputmode="numeric" placeholder="उदा. 12"><p class="mut">KM ओडोमीटरवरून मोजले जातील. आधी "एका-टॅप" ने ऑर्डर्स नोंदवल्या असतील तर कमाई आणि ऑर्डर्स रिकाम्या सोडा.</p><button class="btn red big" onclick="endDuty()">■ End Duty</button><button class="btn ghost" onclick="closeModal()">रद्द</button>`)};
-const ed=window.endDuty;window.endDuty=function(){try{const d=S.duty,eo=num(document.getElementById('eo')&&document.getElementById('eo').value),ee=num(document.getElementById('ee')&&document.getElementById('ee').value),en=Math.max(1,Math.round(num(document.getElementById('en')&&document.getElementById('en').value))||1);
-  if(d&&ee>0&&eo>=d.odo){const now=Date.now(),km=R2(Math.max(0,eo-d.odo)/en),per=R2(ee/en);for(let i=0;i<en;i++)S.orders.push({id:now+i,ts:Math.round(d.t+((now-d.t)*(i+1))/(en+1)),rest:'दिवसाची कमाई',pl:'Shadowfax',via:'',area:'',earn:i===en-1?R2(ee-per*(en-1)):per,km,cod:0,tip:0,sum:1});save()}
-  if(d&&eo>0&&d.odo>0&&eo>d.odo&&(d.graw||0)>=8){const r=(eo-d.odo)/d.graw;if(r>=0.8&&r<=1.5){S.set.gk=R2(0.6*(S.set.gk||1)+0.4*r);save()}}}catch(e){}
- return ed.apply(this,arguments)};
-
 /* ---- Shadowfax pay formula (rate card) ---- */
 function sfEst(ch,hr,fm,lm){const din=hr>=19&&hr<22,sw=ch==='Swiggy',fmp=Math.min(10,Math.max(0,fm-3)*4);if(ch==='Toing')return R2(23+fmp+Math.max(0,lm-1)*8);
  const base=sw?(din?32:27):(din?34:29);let lmp;if(sw)lmp=Math.max(0,lm-1)*(din?10.5:9);else{const r1=din?9:7.5,r2=din?10:8.5;lmp=Math.min(3,Math.max(0,lm-1))*r1+Math.max(0,lm-4)*r2}
@@ -1563,6 +1552,89 @@ const pv=window.vDuty;window.vDuty=function(){const h=pv.apply(this,arguments);
  return h+`<div class="card"><h3>🧰 अतिरिक्त टूल्स</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" onclick="v4Imp()">📷 Shadowfax कमाई</button><button class="btn" onclick="v4Pay()">✅ पगार तपासणी</button><button class="btn" onclick="v4Rs()">📥 जुना Saathi डेटा</button></div><p class="mut">आवृत्ती V4.4</p></div>`};
 window.v4T={parseSF,sfEst,draftsOf,stopsOf,fromRs};
 try{render()}catch(e){}
+})();
+
+
+/* ===== रायडर हिशोब V4.5 — सोपं End Duty + उपयोगी आकडे ===== */
+(function(){'use strict';
+const R2=v=>Math.round(v*100)/100;
+const lastN=n=>S.duties.slice(0,n);
+
+/* ---- single End Duty modal: odometer + today's total + orders, with reference & voice ---- */
+window.askEnd=function(){const d=S.duty;if(!d)return;
+ const p=S.duties[0],ref=p?`<p class="mut">मागच्या ड्युटीला: ${inr(p.net)} निव्वळ • ${p.orders} ऑर्डर्स • ${p.odoKm} km</p>`:'';
+ const guess=S.duties.length?Math.round(S.duties.slice(0,5).reduce((a,x)=>a+(x.odoKm||0),0)/Math.min(5,S.duties.length)):80;
+ openModal(`<h2>ड्युटी संपवा</h2>
+  <label>ओडोमीटर शेवटचे (km)</label><input id="eo" type="number" inputmode="decimal" style="font-size:22px" placeholder="उदा. ${Math.round(d.odo+guess)}">
+  <label>आजची एकूण कमाई ₹ <small>(Shadowfax / Swiggy चं Daily Earnings)</small></label><input id="ee" type="number" inputmode="decimal" style="font-size:22px" placeholder="उदा. 1240">
+  <label>किती ऑर्डर्स झाल्या</label><input id="en" type="number" inputmode="numeric" style="font-size:22px" placeholder="उदा. 12">
+  <button class="btn ghost" onclick="v4Voice()">🎤 बोलून भरा</button>
+  ${ref}
+  <p class="mut">आधी "एका-टॅप" ने ऑर्डर्स नोंदवल्या असतील तर कमाई आणि ऑर्डर्स रिकाम्या सोडा.</p>
+  <button class="btn red big" onclick="endDuty()">■ End Duty</button>
+  <button class="btn ghost" onclick="closeModal()">रद्द</button>`)};
+
+window.v4Voice=function(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('या ब्राउझरमध्ये आवाज सुविधा नाही.');return}
+ const r=new SR();r.lang={mr:'mr-IN',hi:'hi-IN',en:'en-IN'}[S.set.lang||'mr'];r.interimResults=false;toast('ऐकत आहे… "कमाई बाराशे चाळीस, नऊ ऑर्डर" किंवा आकडेच बोला');
+ r.onresult=ev=>{const t=ev.results[0][0].transcript.replace(/[०-९]/g,c=>'०१२३४५६७८९'.indexOf(c)),nums=t.match(/\d+(\.\d+)?/g)||[];
+  if(!nums.length){toast('आकडे ऐकू आले नाहीत, टाइप करा.');return}
+  const ee=document.getElementById('ee'),en=document.getElementById('en');
+  if(ee&&nums[0])ee.value=nums[0];if(en&&nums[1])en.value=Math.round(nums[1]);
+  toast(nums.length>1?'कमाई '+nums[0]+', ऑर्डर्स '+Math.round(nums[1])+' भरले — तपासा':'कमाई '+nums[0]+' भरली — ऑर्डर्स स्वतः भरा')};
+ r.onerror=()=>toast('आवाज ओळखता आला नाही.');r.start()};
+
+/* after the original endDuty() shows its summary modal, add a big headline + WhatsApp share */
+const origEndDuty=window.endDuty;
+window.endDuty=function(){
+ const d=S.duty;if(!d){return origEndDuty.apply(this,arguments)}
+ const eo=num((document.getElementById('eo')||{}).value),ee=num((document.getElementById('ee')||{}).value),
+  enRaw=(document.getElementById('en')||{}).value,en=Math.max(1,Math.round(num(enRaw))||1);
+ if(ee>0&&eo>=d.odo){const now=Date.now(),per=R2(ee/en),km=R2(Math.max(0,eo-d.odo)/en);
+  for(let i=0;i<en;i++)S.orders.push({id:now+i,ts:Math.round(d.t+((now-d.t)*(i+1))/(en+1)),rest:'दिवसाची एकूण कमाई',pl:'Shadowfax',via:'',area:'',earn:i===en-1?R2(ee-per*(en-1)):per,km,cod:0,tip:0,sum:1})}
+ if(eo>0&&d.odo>0&&eo>d.odo&&(d.graw||0)>=8){const r=(eo-d.odo)/d.graw;if(r>=0.8&&r<=1.5){S.set.gk=R2(0.6*(S.set.gk||1)+0.4*r)}}
+ const r=origEndDuty.apply(this,arguments);
+ try{
+  const box=document.getElementById('mbox');if(box){const hrs=d.end?null:null;
+   const netSpan=[...box.querySelectorAll('.sum span')].find(s=>s.textContent.trim()==='निव्वळ नफा'),netB=netSpan&&netSpan.nextElementSibling,
+   hrsSpan=[...box.querySelectorAll('.sum span')].find(s=>s.textContent.trim()==='ड्युटी वेळ'),hrsTxt=hrsSpan&&hrsSpan.nextElementSibling&&hrsSpan.nextElementSibling.textContent,
+   netTxt=netB&&netB.textContent;
+   if(netTxt){const head=document.createElement('div');head.style.cssText='text-align:center;margin-bottom:10px';
+    head.innerHTML=`<div style="font-size:34px;font-weight:800;color:var(--ac)">${netTxt}</div><div class="mut">आजची निव्वळ कमाई${hrsTxt?' • '+hrsTxt:''}</div>`;
+    const h2=box.querySelector('h2');if(h2)h2.after(head);
+    const wa=document.createElement('button');wa.className='btn ghost';wa.textContent='WhatsApp वर पाठवा';
+    wa.onclick=()=>{const rows=[...box.querySelectorAll('.sum span')].map(s=>s.textContent+': '+(s.nextElementSibling?s.nextElementSibling.textContent:'')),
+     txt='रायडर हिशोब — आजचा सारांश\n'+rows.join('\n');window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')};
+    const btn=box.querySelector('button.btn:not(.ghost)')||box.querySelector('.btn');if(btn)btn.after(wa)}}
+ }catch(e){}
+ return r};
+
+/* ---- idle-screen helpers ---- */
+function v4Idle(){const parts=[],now=Date.now();
+ // break-even estimate from history
+ const H=lastN(10);
+ if(H.length>=3){const km=H.reduce((a,x)=>a+(x.odoKm||0),0),fuel=H.reduce((a,x)=>a+(x.fuel||0),0);
+  if(km>8){const perKm=fuel/km,avgKm=km/H.length,est=Math.round(perKm*avgKm);parts.push(`<p class="mut">⛽ आजचा पेट्रोल खर्च अंदाजे <b>${inr(est)}</b> होऊ शकतो (सरासरी ${Math.round(avgKm)} km वर).</p>`)}}
+ // weekly goal
+ if(S.set.goal>0){const day=new Date(),dow=(day.getDay()+6)%7,ws=new Date(day.getFullYear(),day.getMonth(),day.getDate()-dow).getTime(),
+  wk=per(ws),target=S.set.goal*7,pct=Math.min(100,Math.round(100*wk.net/Math.max(1,target)));
+  parts.push(`<div class="mut">🎯 आठवडा: ${inr(wk.net)} / ${inr(target)} (${pct}%)</div>`)}
+ // mid-month projection (after day 7)
+ const dnow=new Date();
+ if(dnow.getDate()>=7){const ms=new Date(dnow.getFullYear(),dnow.getMonth(),1).getTime(),mo=per(ms),
+  dim=new Date(dnow.getFullYear(),dnow.getMonth()+1,0).getDate(),proj=Math.round(mo.net/dnow.getDate()*dim);
+  parts.push(`<p class="mut">📈 या वेगाने महिन्याचा अंदाज: <b>${inr(proj)}</b></p>`)}
+ // true per-km cost
+ if(H.length>=5){const km=H.reduce((a,x)=>a+(x.odoKm||0),0),cost=H.reduce((a,x)=>a+(x.fuel||0),0)+sum(S.exps.filter(e=>e.ts>=H[H.length-1].t),'amt');
+  if(km>15)parts.push(`<p class="mut">🏍 तुमच्या गाडीला खरोखर प्रति KM अंदाजे <b>${inr(cost/km)}</b> लागतात (पेट्रोल + इतर खर्च).</p>`)}
+ // fatigue: consecutive work days
+ const days=new Set(S.duties.map(x=>dIso(x.t)));let streak=0;for(let i=0;i<10;i++){const dt=new Date();dt.setDate(dt.getDate()-i);if(days.has(dIso(dt.getTime())))streak++;else break}
+ if(streak>=6)parts.push(`<p class="mut" style="color:#f59e0b">🧘 सलग ${streak} दिवस काम झालं. आज थोडी विश्रांती घ्या का?</p>`);
+ return parts.length?`<div class="card">${parts.join('')}</div>`:''}
+
+function tireCard(){const last=S.set.tireDate,days=last?Math.floor((Date.now()-new Date(last).getTime())/864e5):99;
+ return `<div class="card"><h3>🛞 टायर प्रेशर</h3><p class="mut">${last?'शेवटचं तपासलं: '+days+' दिवसांपूर्वी':'अजून नोंद नाही'}${days>=7?' • तपासायची वेळ झाली आहे':''}</p><button class="btn ghost" onclick="S.set.tireDate=new Date().toISOString();save();render();toast('नोंद झाली')">✓ आज तपासलं</button></div>`}
+
+window.v4T2={v4Idle,tireCard};
 })();
 </script>
 </body>
